@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="calculadora.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de Resistencias</title>
+<style>
+ 
+</style>
+</head>
+<body>
+  
+    <nav>
+  <h2>Calculadora de Resistencias</h2>
+  <ul>
+    <li><a href="index.html">Inicio</a></li>
+    <li><a href="conceptos.html">Concepto</a></li>
+    <li><a href="calculadora_resistencia.html">Calculadora</a></li>
+    <li><a href="#contacto">Contacto</a></li>
+  </ul>
+</nav>
+  </header>
+<br>
+
+
+<div class="calculator">
+  <div class="left">
+    <label>Cantidad de bandas:</label>
+    <select id="bandCount" onchange="updateBands()">
+      <option value="4" selected>4 Bandas</option>
+      <option value="5">5 Bandas</option>
+      <option value="6">6 Bandas</option>
+    </select>
+
+    <div id="bandsContainer"></div>
+
+    <div class="buttons">
+      <button onclick="calculate()">Calcular</button>
+      <button onclick="resetAll()">Borrar selección</button>
+    </div>
+
+    <div class="output" id="output">Valor de la resistencia: —</div>
+  </div>
+
+  <div class="right">
+    <div class="resistor">
+      <div class="lead"></div>
+      <div class="body" id="resBody"></div>
+      <div class="lead"></div>
+    </div>
+    <div class="label-container" id="labels"></div>
+  </div>
+</div>
+
+<script>
+const colors = [
+  {name:"Negro", value:0, mult:1, tol:20, hex:"#000000"},
+  {name:"Marrón", value:1, mult:10, tol:1, hex:"#7c4a32"},
+  {name:"Rojo", value:2, mult:100, tol:2, hex:"#b91c1c"},
+  {name:"Naranja", value:3, mult:1000, hex:"#ea580c"},
+  {name:"Amarillo", value:4, mult:10000, hex:"#facc15"},
+  {name:"Verde", value:5, mult:100000, tol:0.5, hex:"#16a34a"},
+  {name:"Azul", value:6, mult:1000000, tol:0.25, hex:"#2563eb"},
+  {name:"Violeta", value:7, mult:10000000, tol:0.1, hex:"#7c3aed"},
+  {name:"Gris", value:8, mult:100000000, tol:0.05, hex:"#6b7280"},
+  {name:"Blanco", value:9, mult:1000000000, hex:"#f8fafc"},
+  {name:"Oro", mult:0.1, tol:5, hex:"#bfa14a"},
+  {name:"Plata", mult:0.01, tol:10, hex:"#c0c0c0"}
+];
+
+function createSelect(id) {
+  const select = document.createElement("select");
+  select.id = id;
+  colors.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.name;
+    opt.textContent = c.name;
+    opt.style.backgroundColor = c.hex;
+    opt.style.color = (c.hex === "#000000") ? "white" : "black";
+    select.appendChild(opt);
+  });
+  select.onchange = updateDisplay;
+  return select;
+}
+
+function updateBands() {
+  const count = parseInt(document.getElementById("bandCount").value);
+  const container = document.getElementById("bandsContainer");
+  container.innerHTML = "";
+  for (let i = 1; i <= count; i++) {
+    const label = document.createElement("label");
+    label.textContent = `${i}.ª banda de color`;
+    container.appendChild(label);
+    container.appendChild(createSelect(`band${i}`));
+  }
+
+  const resBody = document.getElementById("resBody");
+  const labels = document.getElementById("labels");
+  resBody.innerHTML = "";
+  labels.innerHTML = "";
+  for (let i = 1; i <= count; i++) {
+    const band = document.createElement("div");
+    band.className = "band";
+    band.id = `bandDisplay${i}`;
+    resBody.appendChild(band);
+
+    const lbl = document.createElement("div");
+    lbl.className = "label";
+    lbl.id = `label${i}`;
+    labels.appendChild(lbl);
+  }
+}
+
+function updateDisplay() {
+  const count = parseInt(document.getElementById("bandCount").value);
+  for (let i = 1; i <= count; i++) {
+    const select = document.getElementById(`band${i}`);
+    const color = colors.find(c => c.name === select.value);
+    const band = document.getElementById(`bandDisplay${i}`);
+    const label = document.getElementById(`label${i}`);
+    if (color && band) {
+      band.style.backgroundColor = color.hex;
+      label.style.backgroundColor = color.hex;
+      label.textContent = color.name === "Oro" || color.name === "Plata" ? (color.tol ? `±${color.tol}%` : "") : color.value ?? "";
+      label.style.color = (["#000000","#7c4a32","#2563eb","#7c3aed"].includes(color.hex)) ? "#fff" : "#000";
+    }
+  }
+}
+
+function calculate() {
+  const count = parseInt(document.getElementById("bandCount").value);
+  const getColor = n => colors.find(c => c.name === document.getElementById(`band${n}`).value);
+  let value = 0, tol = 5;
+
+  if (count === 4) {
+    const d1 = getColor(1)?.value, d2 = getColor(2)?.value;
+    const mult = getColor(3)?.mult, tolVal = getColor(4)?.tol;
+    value = ((d1 * 10) + d2) * mult;
+    tol = tolVal || 5;
+  } else if (count === 5 || count === 6) {
+    const d1 = getColor(1)?.value, d2 = getColor(2)?.value, d3 = getColor(3)?.value;
+    const mult = getColor(4)?.mult, tolVal = getColor(5)?.tol;
+    value = ((d1 * 100) + (d2 * 10) + d3) * mult;
+    tol = tolVal || 5;
+  }
+
+  let displayValue = value, unit = "Ω";
+  if (value >= 1e6) { displayValue = value / 1e6; unit = "MΩ"; }
+  else if (value >= 1e3) { displayValue = value / 1e3; unit = "kΩ"; }
+
+  document.getElementById("output").textContent =
+    `Valor de la resistencia: ${displayValue} ${unit} ±${tol}%`;
+  updateDisplay();
+}
+
+function resetAll() {
+  updateBands();
+  document.getElementById("output").textContent = "Valor de la resistencia: —";
+}
+
+updateBands();
+</script>
+
+<br>
+<footer id="contacto" class="footer">
+  <div class="footer-contenedor">
+    <div class="footer-info">
+      <h3>Contacto</h3>
+      <p><strong>Correo:</strong> contacto@calculadoraresistencias.com</p>
+      <p><strong>Teléfono:</strong> +57 300 123 4567</p>
+      <p><strong>Dirección:</strong> Calle 10 #15-23, Bogotá, Colombia</p>
+    </div>
+
+    <div class="footer-redes">
+      <h3>Síguenos</h3>
+      <div class="iconos-redes">
+        <a href="https://web.facebook.com/" target="_blank" class="facebook"><i class="fab fa-facebook-f"></i></a>
+        <a href="https://www.instagram.com/" target="_blank" class="instagram"><i class="fab fa-instagram"></i></a>
+        <a href="https://x.com/?lang=es" target="_blank" class="twitter"><i class="fab fa-x-twitter"></i></a>
+        <a href="https://www.youtube.com/" target="_blank" class="youtube"><i class="fab fa-youtube"></i></a>
+      </div>
+    </div>
+
+    <div class="footer-creditos">
+      <h3>Sobre Nosotros</h3>
+      <p>
+        Proyecto educativo desarrollado para facilitar el aprendizaje del 
+        código de colores en resistencias eléctricas.  
+        © 2025 Calculadora de Resistencias.
+      </p>
+    </div>
+  </div>
+</footer>
+
+
+</body>
+
+</html>
